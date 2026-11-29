@@ -36,12 +36,12 @@ O sistema visual foi completamente redesenhado para atingir um padrão "World Cl
 
 ## 🛠️ Tech Stack & Arquitetura
 
-- **Frontend**: React 19, TypeScript, Vite
-- **Backend/API**: Express (Full-stack mode com `tsx`/`esbuild`)
+- **Frontend**: React 19, TypeScript, Vite (Web & PWA)
+- **Backend/API**: Fastify (Full-stack BFF com `tsx`/`esbuild` e suporte Serverless)
 - **Estilização**: Tailwind CSS 4, Lucide Icons
-- **Animações**: Motion (former `framer-motion`)
-- **Validação & Contratos**: `zod`
-- **Modelos de IA**: `@google/genai` (SDK moderno) via backend para proteção das chaves (Gemini 1.5 Flash).
+- **Animações**: Motion (`motion/react`)
+- **Validação & Contratos**: `zod` (`src/models/index.ts` como fonte única da verdade)
+- **Modelos de IA**: `@google/genai` (`gemini-2.5-flash`), DeepSeek e OpenAI via orquestrador no backend
 - **Persistência**: Firebase Firestore & Firebase Auth
 
 ## 📋 Pré-requisitos
@@ -76,25 +76,18 @@ O sistema visual foi completamente redesenhado para atingir um padrão "World Cl
 
 ## 💻 Executando Localmente (Full-Stack)
 
-A aplicação utiliza um servidor Express que serve a API (para encapsular chamadas de IA) e a interface React simultaneamente.
+A aplicação utiliza um servidor Fastify que serve a API BFF (encapsulando chamadas de IA, Vision OCR e integrações) e a interface React SPA simultaneamente.
 
 ```bash
 npm run dev
 ```
 
-Acesse via `http://localhost:3000`. 
+Acesse via `http://localhost:3000`.
 *(Para produção, utilize `npm run build` seguido de `npm run start`).*
 
-## 🐳 Executando com Docker
+## 📚 Documentação
 
-Se preferir usar Docker:
-```bash
-docker-compose up --build
-```
-Acesse `http://localhost:3000`. O hot reload já está configurado.
-
-## 📜 Versão e Histórico
-Consulte o [CHANGELOG.md](./CHANGELOG.md) para detalhes. (Versão atual: 1.0.0).
+Consulte [`docs/AGENTS.md`](./docs/AGENTS.md) como ponto de entrada para a arquitetura, contratos de domínio, diretrizes de UI/UX Web/PWA e fluxo de implementação.
 
 ---
-*Aimee prioriza a beleza analítica e a eficácia arquitetural, unindo Spec-Driven Development com design funcional responsivo.*
+*Aimee prioriza a clareza arquitetural e a eficácia no dia a dia, unindo Spec-Driven Development com design funcional Web/PWA.*

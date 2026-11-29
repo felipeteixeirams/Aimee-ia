@@ -94,8 +94,14 @@ Organiza tarefas colaborativas e eventos de rotina:
 
 #### E. Auditoria de Gasto de Redundância (`LLMUsageSchema`)
 Rastreia a auditoria de faturamento de tokens gerados por rotas inteligentes:
-*   `model`: Versão exata da rede neural operada (ex: `gemini-1.5-flash`).
+*   `model`: Versão exata da rede neural operada (ex: `gemini-2.5-flash`).
 *   `promptTokens` / `completionTokens` / `totalTokens`: Inteiros consolidados indicadores de consumo de dados para controle financeiro dos custos de IA do app.
+*   `context`: Identificador do contexto ou agente especialista que originou o consumo, permitindo rastreabilidade por domínio.
+
+#### F. Processamento Multimodal / OCR (`VisionRequestSchema` e `ReceiptExtractionSchema`)
+Governa a extração estruturada de cupons fiscais via Gemini Vision:
+*   `VisionRequestSchema`: Valida `imagePayloadBase64`, `mimeType` e `userId`.
+*   `ReceiptExtractionSchema`: Impõe saída JSON estrita com `merchantName`, `totalAmount`, `date`, lista tipada de `items` (`Alimentação`, `Higiene`, `Limpeza`, `Outros`) e `confidenceScore` (`0` a `1`).
 
 ---
 
@@ -198,3 +204,14 @@ public validateTransaction(data: unknown): string | null {
   return null;
 }
 ```
+
+---
+
+## 🤖 6. Contrato de Fluxo Multi-Agente (Intenção ➔ Agente ➔ Skill ➔ Repositório)
+
+Toda evolução conversacional da Aimee segue a cadeia determinística abaixo para evitar mistura de regras entre domínios:
+
+1. **`IntentRouter` (`/src/domain/intelligence/IntentRouter.ts`)**: Classifica a intenção do usuário (`finance`, `shopping`, `routine`, `chat_general`) antes da injeção pesada de contexto.
+2. **Agente Especialista**: Recebe apenas o system prompt focado no seu domínio e o subset correspondente de ferramentas.
+3. **`Skill` (`/src/domain/skills/*`)**: Executa regras de negócio puras, validações via `ValidationService` e cálculos determinísticos antes de persistir.
+4. **Repositório (`/src/infrastructure/repositories/*`)**: Persiste os dados no Firestore com isolamento estrito por `userId` e validação Zod.

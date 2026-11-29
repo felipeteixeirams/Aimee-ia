@@ -6,7 +6,7 @@ Este documento consolidado serve como a especificação de engenharia definitiva
 
 ## 🚀 1. Arquitetura Geral do Backend (O Servidor BFF)
 
-O backend da Aimee é projetado como uma fortaleza isolada e segura (BFF) baseada no microframework **Fastify**. Ele blinda e gerencia de forma centralizada as chaves de API restritas e tokens de provedores externos (Google Workspace, OpenAI, DeepSeek, Firebase Admin), garantindo que credenciais faturadas permaneçam invisíveis ao cliente Web/Mobile.
+O backend da Aimee é projetado como uma fortaleza isolada e segura (BFF) baseada no microframework **Fastify**. Ele blinda e gerencia de forma centralizada as chaves de API restritas e tokens de provedores externos (Google Workspace, OpenAI, DeepSeek, Firebase Admin), garantindo que credenciais faturadas permaneçam invisíveis ao cliente Web/PWA.
 
 ### 📐 Estrutura de Diretórios Unificada
 ```bash
@@ -17,16 +17,20 @@ O backend da Aimee é projetado como uma fortaleza isolada e segura (BFF) basead
 │   └── server.js                # Bundle autossuficiente compilado via esbuild
 └── src/
     ├── server/
+    │   ├── CircuitBreaker.ts    # Proteção de resiliência (CLOSED / OPEN / HALF_OPEN) para chamadas de IA
     │   ├── container.ts         # Registro do Container DI (Dependency Injection) via tsyringe
     │   ├── firebaseAdmin.ts     # Configuração e boot seguro do Firebase Admin SDK
     │   ├── googleAuth.ts        # Gerenciamento de credenciais e tokens do Google OAuth2
     │   ├── middlewares.ts       # Rate limiters, logs estruturados e sanitizações Zod
     │   ├── routes.ts            # Mapeador de endpoints REST de APIs
     │   ├── services/
-    │   │   └── EmailService.ts  # Serviço de mensageria SMTP transacional
-    │   └── llm/                 # Camada Hermética das Motores Gerativos de IA
+    │   │   ├── EmailService.ts  # Serviço de mensageria SMTP transacional
+    │   │   └── VisionService.ts # Extração multimodal (OCR) de cupons fiscais via Gemini Vision
+    │   ├── tools/
+    │   │   └── AimeeTools.ts    # Declarações estruturadas de Function Calling
+    │   └── llm/                 # Camada Hermética dos Motores Gerativos de IA
     │       ├── ILLMProvider.ts  # Contrato/Interface canônica dos Provedores LLM
-    │       ├── AimeeOrchestrator.ts # Controlador cerebral centralizador de processamento
+    │       ├── AimeeOrchestrator.ts # Controlador centralizador de processamento e fallback
     │       ├── GeminiAdapter.ts # Adapter oficial do SDK `@google/genai`
     │       ├── DeepSeekAdapter.ts # Adapter para modelos DeepSeek
     │       └── OpenAICompatibleAdapter.ts # Suporte para motores compatíveis OpenAI
@@ -80,8 +84,15 @@ O barramento de rotas exposto pelo Fastify roteia o fluxo em portas seguras sob 
     *   `DELETE /api/calendar/events/:id`: Remove compromissos.
 
 ### D. Proxy de Geolocalização (`GET /api/location/nearby-markets`)
-*   **Propósito**: Gateway seguro conectado à Google Places API. Recebe dados de latitude/longitude móveis, executa a busca de mercados e responde com insumos limpos.
+*   **Propósito**: Gateway seguro conectado à Google Places API. Recebe dados de latitude/longitude do cliente PWA, executa a busca de mercados e responde com insumos limpos.
 *   **Segurança**: Impede o vazamento e exploração direta da chave de API do Google Maps, restrita no servidor backend (`config.google.mapsApiKey`).
+
+### E. Processamento Multimodal de Cupons (`POST /api/vision`)
+*   **Propósito**: Recebe payload Base64 de foto de cupom fiscal (validado via `VisionRequestSchema`), aciona o `VisionService` protegido pelo `CircuitBreaker` e utiliza `gemini-2.5-flash` com `zodToJsonSchema(ReceiptExtractionSchema)` para extração determinística de itens e valor total, gravando automaticamente em `TransactionRepository` e concluindo tarefas correspondentes em `TaskRepository`.
+*   **Resiliência**: Após 3 falhas consecutivas, o `CircuitBreaker` abre por 30 segundos retornando HTTP `503` com erro tratado para degradação graciosa no PWA.
+
+### F. Telemetria de Erros do Cliente (`POST /api/logs`)
+*   **Propósito**: Captura erros não tratados e logs operacionais do cliente React SPA, registrando-os de forma estruturada no servidor.
 
 ---
 
@@ -248,3 +259,6 @@ Todas as declarações usam classes de tipo estrito do `@google/genai` (ex: `Typ
 4.  **`addHouseholdTask` / `updateHouseholdTask`**: Insere e modifica checklists de tarefas domésticas monitoradas por `TaskRepository`.
 5.  **`addFamilyEvent` / `updateFamilyEvent` / `removeFamilyEvent`**: Planeja, ajusta e gerencia compromissos integrados ao Google Calendar através de `EventRepository`.
 6.  **`getFinancialInsights`**: Aciona diagnósticos estatísticos preditivos estruturados de economia do `InsightEngine`.
+
+### C. Diretriz de Evolução Multi-Agente (Supervisor ➔ Especialistas)
+Para maximizar assertividade, reduzir o consumo de tokens e garantir rastreabilidade por domínio no chat, novas evoluções da orquestração devem segmentar `allAimeeTools` por agente especialista (`FinanceAgent`, `ShoppingAgent`, `RoutineAgent`, `CompanionAgent`) sob coordenação do `IntentRouter` e `AimeeOrchestrator`, mantendo cada agente restrito ao seu contexto de dados e ao seu subset mínimo de ferramentas.
